@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ScriptShield · Local privacy review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f3;color:#172e31;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1090px;margin:auto;padding:0 5% 50px}
+header,nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid #ccd6d3}
+strong{display:flex;align-items:center;font-size:21px;letter-spacing:-1px;gap:10px}
+small,aside,p{color:#496364}
+small{font-weight:600}
+small:before{content:"";display:inline-block;width:8px;height:8px;background:#168666;border-radius:50%;margin-right:7px}
+h1{font-size:clamp(33px,5.6vw,58px);letter-spacing:-.058em;line-height:1.07;margin:46px 0 16px}
+p{margin:0 0 28px;max-width:640px}
+.grid{display:grid;grid-template-columns:1fr 1.07fr;gap:20px}
+section{padding:22px;background:white;border:1px solid #d8e2dd;border-radius:18px;min-width:0}
+h2{font-size:18px;letter-spacing:-.5px;margin:0}
+button{border:none;cursor:pointer;min-height:44px;background:#e7f2ef;color:#075e55;font:600 14px system-ui;border-radius:9px;padding:10px 14px}
+button:hover{filter:brightness(.94)}
+button:disabled{opacity:.5}
+.link{background:transparent;padding:0;text-decoration:underline;text-underline-offset:4px}
+#run{background:#075b53;color:white}
+textarea{width:100%;resize:vertical;min-height:235px;font:15px/1.65 monospace;background:#112c30;color:#d5f9e6;padding:17px;border:0;border-radius:12px;margin:15px 0;display:block}
+article{border-top:1px solid #dde6e3;padding:15px 0;font-size:14px}
+article b{display:block;margin:5px 0;font-size:16px}
+article span{font:600 12px monospace;color:#975314}
+article.high span{color:#b13731}
+aside{font-size:14px;margin:15px 0}
+#status{font-weight:650;margin:12px 0}
+@media(max-width:780px){.grid{grid-template-columns:1fr}section{padding:16px}h1{margin-top:30px}textarea{font-size:16px}}
+</style>
+<main>
+<header><strong><svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true"><path fill="#075b53" d="M17 1L33 7V18Q33 30 17 37Q1 30 1 18V7Z"/><path d="M9 18l6 6 10-12" fill="none" stroke="#bafabc" stroke-width="3.6"/></svg>ScriptShield</strong><small>Runs on your device</small></header>
+<h1>Check before you publish.</h1>
+<p>Review Google Apps Script code for private data, embedded records and risky sharing settings. Your source stays in this tab.</p>
+<div class="grid">
+<section><nav><h2>Source</h2><button id="sample" class="link">Load example</button></nav>
+<input type="file" hidden id="file" accept=".gs,.js,.html,.json,.txt,.ts,.css">
+<textarea autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Source code" id="source" placeholder="Paste code or open a file…"></textarea>
+<nav><button id="open">Open file</button><button class="link" id="clear">Clear</button><button id="run">Scan now →</button></nav>
+<aside>One UTF-8 file up to 4 MiB. Use the CLI for folders. The example contains fictional data.</aside></section>
+<section><div class="bar"><h2>Review</h2><button id="save" class="link" disabled>Save report</button></div>
+<div id="status" role="status">Ready for a scan</div><div id="list"></div></section>
+</div>
+<aside>Pattern checks can miss private information. Inspect the full source and Git history before sharing. Reports omit source values and file names.</aside>
+</main>
+<script src="scanner.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const box=el('source'),file=el('file'),list=el('list'),statusEl=el('status');
+let result,epoch=0,json=false;
+function reset(message='Ready for a scan'){
+ epoch++;result=null;list.replaceChildren();statusEl.textContent=message;el('save').disabled=true;
+}
+box.oninput=()=>reset();
+el('clear').onclick=()=>{box.value='';file.value='';json=false;reset();box.focus()};
+el('open').onclick=()=>file.click();
+file.onchange=async()=>{
+ const f=file.files[0];if(!f)return;
+ file.value='';box.value='';reset('Reading…');const ticket=epoch;
+ if(f.size>ScriptShield.limit)return reset('File exceeds 4 MiB. Scan incomplete.');
+ try{
+  const text=new TextDecoder('utf8',{fatal:true}).decode(await f.arrayBuffer());
+  if(ticket!==epoch)return;
+  json=/\.json$/i.test(f.name);box.value=text;await run();
+ }catch{if(ticket===epoch)reset('Could not read file. Scan incomplete.')}
+};
+async function run(){
+ if(!box.value.trim())return reset('Add source code first.');
+ reset('Scanning…');const ticket=epoch;
+ try{
+  const data=await ScriptShield.scan(box.value,json);
+  if(ticket!==epoch)return;
+  result=data;el('save').disabled=false;
+  const count=data.findings.length;
+  statusEl.textContent=(data.incomplete?'Incomplete · ':'')+(count?count+' item'+(count===1?'':'s')+' to review':'No matches')+' · '+data.expanded+' expanded';
+  for(const f of data.findings){
+   const card=document.createElement('article');card.className=f.severity;
+   for(const [tag,value] of [['span',f.severity.toUpperCase()+' · '+f.id+' · '+f.source+' L'+f.line],['b',f.title],['div',f.fix]]){
+    const part=document.createElement(tag);part.textContent=value;card.append(part);
+   }
+   list.append(card);
+  }
+ }catch{if(ticket===epoch)reset('Scan incomplete. Try the Node CLI.')}
+}
+el('run').onclick=run;
+el('sample').onclick=()=>{
+ if(box.value.trim()&&!confirm('Replace the current input with the example?'))return;
+ json=false;box.value=['// Fictional example','const owner = "demo@example.invalid";','const passcode = "sample-only";','const guests = [{name: "Example"}];'].join('\n');run()
+};
+el('save').onclick=()=>{
+ if(!result)return;
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
+ a.download='scriptshield-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+</script></html>

@@ -1,0 +1,8 @@
+{
+  "name":"scriptshield-local",
+  "version":"0.1.0",
+  "private":true,
+  "license":"MIT",
+  "engines":{"node":">=22"},
+  "scripts":{"test":"node --test scanner.test.js"}
+}

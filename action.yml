@@ -1,0 +1,13 @@
+name: ScriptShield privacy check
+description: Inspect Apps Script sources locally on a runner with Node 22 or newer
+inputs:
+  path:
+    description: Directory or file to review
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TARGET: ${{ inputs.path }}
+      run: node "$GITHUB_ACTION_PATH/cli.js" scan "$TARGET" --json
