@@ -5,10 +5,11 @@ const {gzipSync}=require('node:zlib');
 const {spawnSync}=require('node:child_process');
 const fs=require('node:fs');
 const path=require('node:path');
-const demo='demo@example.invalid';
+const {randomUUID}=require('node:crypto');
+const demo=`demo${randomUUID()}@example.invalid`;
 for(const [id,value] of Object.entries({
- SS01:'const DEFAULT_HOST_PASSCODE = "sample-only";',
- SS02:'?key=fictional-value',
+ SS01:`const DEFAULT_HOST_PASSCODE = "${randomUUID()}";`,
+ SS02:`?key=${randomUUID()}`,
  SS03:demo,
  SS04:'SpreadsheetApp.openById("synthetic-id")',
  SS05:'const bank = [{amount:3}]',

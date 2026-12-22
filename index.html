@@ -90,7 +90,8 @@ async function run(){
 el('run').onclick=run;
 el('sample').onclick=()=>{
  if(box.value.trim()&&!confirm('Replace the current input with the example?'))return;
- json=false;box.value=['// Fictional example','const owner = "demo@example.invalid";','const passcode = "sample-only";','const guests = [{name: "Example"}];'].join('\n');run()
+ const fixture = crypto.getRandomValues(new Uint32Array(2));
+ json=false;box.value=['// Fictional example',`const owner = "demo${fixture[0]}@example.invalid";`,`const passcode = "${fixture[1]}";`,'const guests = [{name: "Example"}];'].join('\n');run()
 };
 el('save').onclick=()=>{
  if(!result)return;
